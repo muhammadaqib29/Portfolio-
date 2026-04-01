@@ -8,104 +8,109 @@ export default function App() {
     if (!containerRef.current) return;
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     containerRef.current.appendChild(renderer.domElement);
 
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.1);
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.05);
     scene.add(ambientLight);
 
-    const pointLight1 = new THREE.PointLight(0xffffff, 15);
-    pointLight1.position.set(5, 5, 5);
-    scene.add(pointLight1);
+    const keyLight = new THREE.PointLight(0xffffff, 30);
+    keyLight.position.set(10, 10, 10);
+    scene.add(keyLight);
 
-    const pointLight2 = new THREE.PointLight(0x4488ff, 20);
-    pointLight2.position.set(-5, -5, 2);
-    scene.add(pointLight2);
+    const rimLight = new THREE.PointLight(0x4da6ff, 40);
+    rimLight.position.set(-10, -10, 5);
+    scene.add(rimLight);
 
     const sphereMaterial = new THREE.MeshPhysicalMaterial({
-      color: 0x050505,
+      color: 0x020202,
       metalness: 1,
-      roughness: 0.1,
+      roughness: 0.05,
       reflectivity: 1,
       clearcoat: 1,
-      clearcoatRoughness: 0.1,
+      clearcoatRoughness: 0.05,
     });
 
     const spheres: THREE.Mesh[] = [];
     const sphereConfigs = [
-      { size: 0.7, pos: [-2.5, -1.8, 0] },
-      { size: 0.35, pos: [-3, 2.2, -1] },
-      { size: 0.25, pos: [3.5, 2.8, -2] },
-      { size: 0.18, pos: [4.5, -2.2, -1.5] },
-      { size: 0.12, pos: [-4.5, 0.8, -3] },
-      { size: 0.08, pos: [2, 1.5, -4] },
+      { size: 1.2, pos: [-4.5, -3.5, 2] },
+      { size: 0.5, pos: [-4, 3.5, 0] },
+      { size: 0.3, pos: [-1.5, -4.5, -1] },
+      { size: 0.6, pos: [6, 4, 0] },
+      { size: 0.2, pos: [7, 1, -2] },
     ];
 
     sphereConfigs.forEach(cfg => {
-      const geometry = new THREE.SphereGeometry(cfg.size, 64, 64);
+      const geometry = new THREE.SphereGeometry(cfg.size, 128, 128);
       const sphere = new THREE.Mesh(geometry, sphereMaterial);
       sphere.position.set(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
       scene.add(sphere);
       spheres.push(sphere);
     });
 
-    const createTrail = (color: number, opacity: number, scale: number, offset: number) => {
-      const points = [];
-      for (let i = 0; i <= 100; i++) {
-        const t = i / 100;
-        const angle = t * Math.PI * 2 - Math.PI;
-        points.push(new THREE.Vector3(
-          Math.cos(angle + offset) * (6 * scale),
-          Math.sin(angle * 0.5) * (3 * scale),
-          Math.sin(angle + offset) * (2 * scale)
-        ));
+    const createWispyTrail = (color: number, count: number) => {
+      const group = new THREE.Group();
+      for (let j = 0; j < count; j++) {
+        const points = [];
+        const radiusX = 10 + Math.random() * 2;
+        const radiusY = 5 + Math.random() * 2;
+        const offset = Math.random() * Math.PI * 2;
+        const drift = (Math.random() - 0.5) * 0.5;
+
+        for (let i = 0; i <= 100; i++) {
+          const t = i / 100;
+          const angle = t * Math.PI * 2 + offset;
+          points.push(new THREE.Vector3(
+            Math.cos(angle) * radiusX,
+            Math.sin(angle * 0.5) * radiusY + drift,
+            Math.sin(angle) * (radiusX * 0.3)
+          ));
+        }
+
+        const curve = new THREE.CatmullRomCurve3(points);
+        const geometry = new THREE.BufferGeometry().setFromPoints(curve.getPoints(100));
+        const material = new THREE.LineBasicMaterial({
+          color: color,
+          transparent: true,
+          opacity: 0.05 + Math.random() * 0.1,
+          blending: THREE.AdditiveBlending,
+        });
+        const line = new THREE.Line(geometry, material);
+        group.add(line);
       }
-      const curve = new THREE.CatmullRomCurve3(points);
-      const geometry = new THREE.TubeGeometry(curve, 128, 0.005, 8, false);
-      const material = new THREE.MeshBasicMaterial({
-        color: color,
-        transparent: true,
-        opacity: opacity,
-        blending: THREE.AdditiveBlending,
-      });
-      return new THREE.Mesh(geometry, material);
+      return group;
     };
 
-    const trails: THREE.Mesh[] = [];
-    for (let i = 0; i < 15; i++) {
-      const trail = createTrail(
-        0x4488ff, 
-        0.1 + Math.random() * 0.2, 
-        0.8 + Math.random() * 0.4, 
-        Math.random() * 0.5
-      );
-      scene.add(trail);
-      trails.push(trail);
-    }
+    const trailGroup1 = createWispyTrail(0x4da6ff, 40);
+    scene.add(trailGroup1);
 
-    const particlesCount = 5000;
-    const positions = new Float32Array(particlesCount * 3);
-    for (let i = 0; i < particlesCount; i++) {
-      positions[i * 3] = (Math.random() - 0.5) * 20;
-      positions[i * 3 + 1] = (Math.random() - 0.5) * 20;
-      positions[i * 3 + 2] = (Math.random() - 0.5) * 20;
+    const trailGroup2 = createWispyTrail(0x4da6ff, 20);
+    trailGroup2.rotation.z = Math.PI * 0.2;
+    trailGroup2.scale.set(1.2, 1.2, 1.2);
+    scene.add(trailGroup2);
+
+    const starsCount = 2000;
+    const starPositions = new Float32Array(starsCount * 3);
+    for (let i = 0; i < starsCount; i++) {
+      starPositions[i * 3] = (Math.random() - 0.5) * 40;
+      starPositions[i * 3 + 1] = (Math.random() - 0.5) * 40;
+      starPositions[i * 3 + 2] = (Math.random() - 0.5) * 40;
     }
-    const particlesGeometry = new THREE.BufferGeometry();
-    particlesGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    const particlesMaterial = new THREE.PointsMaterial({
-      size: 0.015,
+    const starsGeometry = new THREE.BufferGeometry();
+    starsGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    const starsMaterial = new THREE.PointsMaterial({
+      size: 0.02,
       color: 0xffffff,
       transparent: true,
-      opacity: 0.4,
-      blending: THREE.AdditiveBlending,
+      opacity: 0.5,
     });
-    const stars = new THREE.Points(particlesGeometry, particlesMaterial);
+    const stars = new THREE.Points(starsGeometry, starsMaterial);
     scene.add(stars);
 
-    camera.position.z = 10;
+    camera.position.z = 15;
 
     let mouseX = 0;
     let mouseY = 0;
@@ -118,23 +123,20 @@ export default function App() {
     const animate = () => {
       requestAnimationFrame(animate);
 
-      const targetX = mouseX * 0.5;
-      const targetY = -mouseY * 0.5;
+      const targetX = mouseX * 1;
+      const targetY = -mouseY * 1;
       camera.position.x += (targetX - camera.position.x) * 0.05;
       camera.position.y += (targetY - camera.position.y) * 0.05;
       camera.lookAt(0, 0, 0);
 
       spheres.forEach((sphere, i) => {
-        sphere.position.y += Math.sin(Date.now() * 0.001 + i) * 0.003;
-        sphere.rotation.y += 0.005;
+        sphere.position.y += Math.sin(Date.now() * 0.0005 + i) * 0.002;
+        sphere.rotation.y += 0.002;
       });
 
-      trails.forEach((trail, i) => {
-        trail.rotation.y += 0.001 * (i % 2 === 0 ? 1 : -1);
-        trail.rotation.z += 0.0005;
-      });
-
-      stars.rotation.y += 0.0002;
+      trailGroup1.rotation.y += 0.0005;
+      trailGroup2.rotation.y -= 0.0003;
+      stars.rotation.y += 0.0001;
 
       renderer.render(scene, camera);
     };
@@ -156,34 +158,34 @@ export default function App() {
   }, []);
 
   return (
-    <div className="relative w-full h-screen bg-[#020205] overflow-hidden font-sans selection:bg-blue-500/30">
+    <div className="relative w-full h-screen bg-[#010103] overflow-hidden font-sans selection:bg-blue-500/30">
       <div ref={containerRef} className="absolute inset-0 z-0" />
       
-      <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_center,rgba(37,99,235,0.05)_0%,transparent_70%)]" />
+      <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_center,rgba(77,166,255,0.03)_0%,transparent_80%)]" />
 
       <div className="absolute inset-0 flex flex-col items-center justify-center z-10 text-center px-4 pointer-events-none">
-        <h2 className="text-white/80 text-xl md:text-2xl font-medium mb-1 tracking-[0.2em] uppercase">
+        <h2 className="text-white/60 text-lg md:text-xl font-medium mb-2 tracking-[0.15em]">
           Hey, I'm
         </h2>
-        <h1 className="text-white text-7xl md:text-9xl font-bold mb-6 tracking-tighter drop-shadow-[0_0_20px_rgba(255,255,255,0.1)]">
+        <h1 className="text-white text-7xl md:text-9xl font-bold mb-4 tracking-tight">
           John Doe
         </h1>
-        <p className="text-[#60a5fa] text-xl md:text-2xl font-bold mb-12 tracking-[0.4em] uppercase drop-shadow-[0_0_10px_rgba(96,165,250,0.3)]">
+        <p className="text-[#4da6ff] text-lg md:text-xl font-bold mb-12 tracking-[0.4em] uppercase">
           Front-End Developer
         </p>
         
-        <button className="pointer-events-auto group relative px-14 py-5 overflow-hidden rounded-full transition-all duration-500">
-          <div className="absolute inset-0 bg-gradient-to-r from-[#2563eb] to-[#3b82f6] transition-transform duration-500 group-hover:scale-110" />
-          <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.4)_0%,transparent_70%)]" />
-          <span className="relative text-white font-black uppercase tracking-[0.2em] text-sm md:text-base">
+        <button className="pointer-events-auto group relative px-16 py-4 overflow-hidden rounded-full transition-all duration-500">
+          <div className="absolute inset-0 bg-gradient-to-r from-[#3b82f6] to-[#2563eb] transition-transform duration-500 group-hover:scale-110" />
+          <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.3)_0%,transparent_70%)]" />
+          <span className="relative text-white font-bold uppercase tracking-[0.15em] text-base">
             Hire Me
           </span>
-          <div className="absolute -inset-1 bg-blue-500 rounded-full blur-xl opacity-40 group-hover:opacity-70 transition-opacity duration-500 -z-10" />
+          <div className="absolute -inset-2 bg-blue-600 rounded-full blur-2xl opacity-40 group-hover:opacity-60 transition-opacity duration-500 -z-10" />
         </button>
       </div>
 
-      <div className="absolute bottom-10 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 opacity-30 pointer-events-none">
-        <div className="w-[1px] h-12 bg-gradient-to-b from-transparent via-white to-transparent" />
+      <div className="absolute bottom-10 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 opacity-20 pointer-events-none">
+        <div className="w-[1px] h-16 bg-gradient-to-b from-transparent via-white to-transparent" />
       </div>
     </div>
   );
